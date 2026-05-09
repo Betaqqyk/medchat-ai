@@ -1,5 +1,5 @@
 /* ==========================================
-   MedChat AI - Medical Chatbot Styles
+   หมอเมย์ AI - Medical Chatbot Styles
    ========================================== */
 
 :root {
@@ -42,7 +42,137 @@ html, body {
     overflow: hidden;
 }
 
-body { display: flex; }
+body { display: flex; flex-direction: column; }
+.app-wrapper { display: flex; flex: 1; height: 100%; overflow: hidden; }
+
+/* ===== LOGIN SCREEN ===== */
+.login-screen {
+    position: fixed; inset: 0; z-index: 500;
+    background: var(--bg-primary);
+    display: flex; align-items: center; justify-content: center;
+    animation: fadeIn 0.5s ease;
+}
+.login-screen.hidden { display: none; }
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.login-glow {
+    position: absolute; top: 30%; left: 50%; transform: translate(-50%, -50%);
+    width: 500px; height: 500px;
+    background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+    pointer-events: none; opacity: 0.5;
+}
+
+.login-container {
+    position: relative; z-index: 1;
+    max-width: 420px; width: 90%;
+    text-align: center; padding: 40px 24px;
+}
+
+.login-logo { margin-bottom: 32px; }
+.login-logo-icon {
+    width: 80px; height: 80px; margin: 0 auto 20px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-secondary));
+    border-radius: 20px; display: flex; align-items: center; justify-content: center;
+    color: white; box-shadow: 0 8px 32px var(--accent-glow);
+    animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+}
+
+.login-title { font-size: 32px; font-weight: 800; margin-bottom: 8px; }
+.login-subtitle { font-size: 15px; color: var(--text-secondary); }
+
+.login-features {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+    margin: 28px 0; text-align: left;
+}
+.login-feature {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 12px; border-radius: 10px;
+    background: var(--surface); border: 1px solid var(--border);
+    font-size: 13px; color: var(--text-secondary);
+}
+.login-feature span { font-size: 18px; }
+
+.login-actions { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+
+.google-login-btn {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    width: 100%; padding: 13px 20px; border-radius: var(--radius);
+    background: white; border: none; color: #333;
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    transition: var(--transition); font-family: inherit;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+.google-login-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
+
+.guest-login-btn {
+    width: 100%; padding: 12px 20px; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--border-light);
+    color: var(--text-secondary); font-size: 14px;
+    cursor: pointer; transition: var(--transition); font-family: inherit;
+}
+.guest-login-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
+
+.login-disclaimer { font-size: 11px; color: var(--text-muted); line-height: 1.5; }
+
+/* ===== MODEL SELECTOR ===== */
+.model-selector-section { padding: 8px 8px 0; }
+.model-options { display: flex; flex-direction: column; gap: 4px; }
+
+.model-option {
+    width: 100%; padding: 10px 12px; border-radius: 8px;
+    background: none; border: 1px solid transparent;
+    color: var(--text-secondary); cursor: pointer;
+    display: flex; align-items: center; gap: 10px;
+    transition: var(--transition); font-family: inherit; text-align: left;
+}
+.model-option:hover { background: var(--surface); }
+.model-option.active {
+    background: var(--surface); border-color: var(--accent);
+    color: var(--text-primary);
+}
+.model-option-icon { font-size: 20px; flex-shrink: 0; }
+.model-option-info { flex: 1; min-width: 0; }
+.model-option-name { display: block; font-size: 13px; font-weight: 600; }
+.model-option-desc { display: block; font-size: 11px; color: var(--text-muted); }
+
+.model-option-badge {
+    font-size: 9px; padding: 2px 8px; border-radius: 20px;
+    background: var(--surface-hover); color: var(--text-muted);
+    font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+    flex-shrink: 0;
+}
+.badge-plus {
+    background: linear-gradient(135deg, #f59e0b, #ef4444);
+    color: white;
+}
+
+/* ===== USER PROFILE ===== */
+.user-profile {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 0; margin-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+}
+.user-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    object-fit: cover; flex-shrink: 0;
+}
+.user-info { flex: 1; min-width: 0; }
+.user-name {
+    display: block; font-size: 13px; font-weight: 500;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.logout-btn {
+    background: none; border: none; color: var(--text-muted);
+    font-size: 11px; cursor: pointer; padding: 0; font-family: inherit;
+}
+.logout-btn:hover { color: var(--danger); }
+
 
 /* ===== Scrollbar ===== */
 ::-webkit-scrollbar { width: 6px; }
@@ -638,6 +768,14 @@ body { display: flex; }
 
     .toast-container { bottom: 80px; right: 12px; left: 12px; }
     .toast { text-align: center; }
+
+    /* Login screen mobile */
+    .login-container { padding: 30px 20px; }
+    .login-title { font-size: 26px; }
+    .login-logo-icon { width: 64px; height: 64px; border-radius: 16px; }
+    .login-logo-icon svg { width: 36px; height: 36px; }
+    .login-features { grid-template-columns: 1fr; }
+    .login-glow { width: 300px; height: 300px; }
 }
 
 /* Extra small phones */
@@ -646,6 +784,7 @@ body { display: flex; }
     .feature-card-title { font-size: 13px; }
     .feature-card-desc { font-size: 11px; }
     .quick-prompt { font-size: 11px; padding: 5px 10px; }
+    .login-title { font-size: 22px; }
 }
 
 /* Touch device optimizations */
@@ -655,8 +794,10 @@ body { display: flex; }
     .send-btn { touch-action: manipulation; }
     .tool-btn { touch-action: manipulation; }
     .new-chat-btn { touch-action: manipulation; }
+    .model-option { touch-action: manipulation; }
+    .google-login-btn { touch-action: manipulation; }
+    .guest-login-btn { touch-action: manipulation; }
     .chat-history-item .delete-btn { opacity: 0.6; }
     .feature-card:active { transition: none; background: var(--surface-hover); }
     .quick-prompt:active { transition: none; background: var(--surface-hover); }
 }
-

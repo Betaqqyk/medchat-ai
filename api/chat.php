@@ -1,6 +1,6 @@
 <?php
 // ==========================================
-// MedChat AI - Chat API Endpoint (OpenAI Compatible)
+// หมอเมย์ AI - Chat API Endpoint
 // ==========================================
 header('Content-Type: application/json; charset=utf-8');
 header('Access-Control-Allow-Origin: *');
@@ -30,6 +30,12 @@ if (!$input || !isset($input['messages'])) {
 
 $messages = $input['messages'];
 
+// Resolve model from user selection
+$models = json_decode(AI_MODELS, true);
+$selectedModelKey = $input['model'] ?? 'mo-may-1';
+$modelConfig = $models[$selectedModelKey] ?? $models['mo-may-1'];
+$apiModel = $modelConfig['api_model'];
+
 // Build OpenAI-compatible request
 $apiMessages = [];
 
@@ -42,13 +48,13 @@ $apiMessages[] = [
 // Then conversation messages
 foreach ($messages as $msg) {
     $apiMessages[] = [
-        'role' => $msg['role'], // 'user' or 'assistant'
+        'role' => $msg['role'],
         'content' => $msg['content']
     ];
 }
 
 $requestBody = [
-    'model' => API_MODEL,
+    'model' => $apiModel,
     'messages' => $apiMessages,
     'temperature' => 0.7,
     'max_tokens' => 4096,
@@ -82,7 +88,7 @@ $data = json_decode($response, true);
 
 if ($httpCode !== 200) {
     $errorMsg = $data['error']['message'] ?? ($data['message'] ?? 'HTTP ' . $httpCode . ' | Raw: ' . substr($response, 0, 300));
-    http_response_code(200); // Return 200 so frontend can read the error
+    http_response_code(200);
     echo json_encode(['success' => false, 'error' => $errorMsg]);
     exit;
 }
@@ -94,10 +100,11 @@ if (isset($data['choices'][0]['message']['content'])) {
 }
 
 if (empty($responseText)) {
-    $responseText = 'ขออภัย ไม่สามารถประมวลผลคำตอบได้ กรุณาลองใหม่อีกครั้ง';
+    $responseText = 'ขออภัยค่ะ ไม่สามารถประมวลผลคำตอบได้ กรุณาลองใหม่อีกครั้งนะคะ';
 }
 
 echo json_encode([
     'success' => true,
-    'message' => $responseText
+    'message' => $responseText,
+    'model' => $selectedModelKey
 ]);

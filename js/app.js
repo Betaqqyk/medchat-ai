@@ -1,5 +1,5 @@
 // ==========================================
-// MedChat AI - Frontend Application
+// หมอเมย์ AI - Frontend Application
 // ==========================================
 
 const App = (() => {
@@ -8,35 +8,34 @@ const App = (() => {
     let currentConvId = null;
     let isGenerating = false;
     let abortController = null;
+    let currentModel = 'mo-may-1';
+    let currentUser = null;
 
     // DOM Elements
     const $ = (s) => document.querySelector(s);
-    const sidebar = $('#sidebar');
-    const menuToggle = $('#menuToggle');
-    const sidebarCloseBtn = $('#sidebarCloseBtn');
-    const newChatBtn = $('#newChatBtn');
-    const chatHistoryList = $('#chatHistoryList');
-    const welcomeScreen = $('#welcomeScreen');
-    const messagesArea = $('#messagesArea');
-    const chatContainer = $('#chatContainer');
-    const messageInput = $('#messageInput');
-    const sendBtn = $('#sendBtn');
-    const charCount = $('#charCount');
-    const clearChatBtn = $('#clearChatBtn');
-    const bmiToolBtn = $('#bmiToolBtn');
-    const bmiModal = $('#bmiModal');
-    const bmiModalClose = $('#bmiModalClose');
-    const bmiForm = $('#bmiForm');
-    const bmiResult = $('#bmiResult');
-    const emergencyBtn = $('#emergencyBtn');
-    const emergencyModal = $('#emergencyModal');
-    const emergencyModalClose = $('#emergencyModalClose');
+    const $$ = (s) => document.querySelectorAll(s);
 
-    // Initialize
+    // ===== INIT =====
     function init() {
+        // Check login state
+        const savedUser = localStorage.getItem('momay_user');
+        if (savedUser) {
+            try {
+                currentUser = JSON.parse(savedUser);
+                showApp();
+            } catch { showLogin(); }
+        } else {
+            showLogin();
+        }
+
+        // Load saved model
+        const savedModel = localStorage.getItem('momay_model');
+        if (savedModel) currentModel = savedModel;
+
         loadConversations();
         bindEvents();
         renderChatHistory();
+        updateModelUI();
 
         if (currentConvId && conversations[currentConvId]) {
             loadConversation(currentConvId);
@@ -57,53 +56,151 @@ const App = (() => {
         }
     }
 
-    // Event Bindings
+    // ===== AUTH =====
+    function showLogin() {
+        $('#loginScreen').style.display = '';
+        $('#loginScreen').classList.remove('hidden');
+        const appWrapper = $('#appWrapper');
+        if (appWrapper) appWrapper.style.display = 'none';
+    }
+
+    function showApp() {
+        $('#loginScreen').classList.add('hidden');
+        const appWrapper = $('#appWrapper');
+        if (appWrapper) appWrapper.style.display = '';
+        updateUserProfile();
+    }
+
+    function handleGoogleLogin() {
+        // Try Google Identity Services
+        if (typeof google !== 'undefined' && google.accounts) {
+            google.accounts.id.initialize({
+                client_id: 'YOUR_GOOGLE_CLIENT_ID.apps.googleusercontent.com',
+                callback: handleGoogleCredential,
+            });
+            google.accounts.id.prompt();
+        } else {
+            // Fallback: simulate Google login for demo
+            const demoUser = {
+                name: 'Demo User',
+                email: 'demo@gmail.com',
+                picture: 'https://ui-avatars.com/api/?name=Demo+User&background=10b981&color=fff&size=64',
+                provider: 'demo'
+            };
+            loginWithUser(demoUser);
+        }
+    }
+
+    function handleGoogleCredential(response) {
+        // Decode JWT token from Google
+        try {
+            const payload = JSON.parse(atob(response.credential.split('.')[1]));
+            const user = {
+                name: payload.name,
+                email: payload.email,
+                picture: payload.picture,
+                provider: 'google'
+            };
+            loginWithUser(user);
+        } catch (e) {
+            showToast('❌ เข้าสู่ระบบไม่สำเร็จ');
+        }
+    }
+
+    function handleGuestLogin() {
+        const guestUser = {
+            name: 'Guest',
+            email: 'guest',
+            picture: 'https://ui-avatars.com/api/?name=G&background=64748b&color=fff&size=64',
+            provider: 'guest'
+        };
+        loginWithUser(guestUser);
+    }
+
+    function loginWithUser(user) {
+        currentUser = user;
+        localStorage.setItem('momay_user', JSON.stringify(user));
+        showApp();
+        showToast('🎉 ยินดีต้อนรับค่ะ ' + user.name);
+    }
+
+    function logout() {
+        currentUser = null;
+        localStorage.removeItem('momay_user');
+        showLogin();
+    }
+
+    function updateUserProfile() {
+        const profileEl = $('#userProfile');
+        if (!currentUser || currentUser.provider === 'guest') {
+            profileEl.style.display = 'none';
+            return;
+        }
+        profileEl.style.display = '';
+        $('#userAvatar').src = currentUser.picture || '';
+        $('#userName').textContent = currentUser.name;
+    }
+
+    // ===== EVENT BINDINGS =====
     function bindEvents() {
+        // Login
+        $('#googleLoginBtn').addEventListener('click', handleGoogleLogin);
+        $('#guestLoginBtn').addEventListener('click', handleGuestLogin);
+        $('#logoutBtn')?.addEventListener('click', logout);
+
         // Sidebar
-        menuToggle.addEventListener('click', () => sidebar.classList.add('show'));
-        sidebarCloseBtn.addEventListener('click', () => sidebar.classList.remove('show'));
-        newChatBtn.addEventListener('click', startNewChat);
-        clearChatBtn.addEventListener('click', clearCurrentChat);
+        $('#menuToggle').addEventListener('click', () => $('#sidebar').classList.add('show'));
+        $('#sidebarCloseBtn').addEventListener('click', () => $('#sidebar').classList.remove('show'));
+        $('#newChatBtn').addEventListener('click', startNewChat);
+        $('#clearChatBtn').addEventListener('click', clearCurrentChat);
+
+        // Model selector
+        $$('.model-option').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const model = btn.dataset.model;
+                if (model) selectModel(model);
+            });
+        });
 
         // Input
-        messageInput.addEventListener('input', handleInputChange);
-        messageInput.addEventListener('keydown', (e) => {
+        $('#messageInput').addEventListener('input', handleInputChange);
+        $('#messageInput').addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 sendMessage();
             }
         });
-        sendBtn.addEventListener('click', () => {
+        $('#sendBtn').addEventListener('click', () => {
             if (isGenerating) stopGeneration();
             else sendMessage();
         });
 
         // Feature cards & quick prompts
-        document.querySelectorAll('.feature-card').forEach(card => {
+        $$('.feature-card').forEach(card => {
             card.addEventListener('click', () => {
                 const prompt = card.dataset.prompt;
-                if (prompt) { messageInput.value = prompt; sendMessage(); }
+                if (prompt) { $('#messageInput').value = prompt; sendMessage(); }
             });
         });
-        document.querySelectorAll('.quick-prompt').forEach(btn => {
+        $$('.quick-prompt').forEach(btn => {
             btn.addEventListener('click', () => {
                 const prompt = btn.dataset.prompt;
-                if (prompt) { messageInput.value = prompt; sendMessage(); }
+                if (prompt) { $('#messageInput').value = prompt; sendMessage(); }
             });
         });
 
         // BMI Modal
-        bmiToolBtn.addEventListener('click', () => openModal(bmiModal));
-        bmiModalClose.addEventListener('click', () => closeModal(bmiModal));
-        bmiForm.addEventListener('submit', handleBmiSubmit);
+        $('#bmiToolBtn').addEventListener('click', () => openModal($('#bmiModal')));
+        $('#bmiModalClose').addEventListener('click', () => closeModal($('#bmiModal')));
+        $('#bmiForm').addEventListener('submit', handleBmiSubmit);
         $('#bmiChatBtn').addEventListener('click', sendBmiToChat);
 
         // Emergency Modal
-        emergencyBtn.addEventListener('click', () => openModal(emergencyModal));
-        emergencyModalClose.addEventListener('click', () => closeModal(emergencyModal));
+        $('#emergencyBtn').addEventListener('click', () => openModal($('#emergencyModal')));
+        $('#emergencyModalClose').addEventListener('click', () => closeModal($('#emergencyModal')));
 
         // Close modals on overlay click
-        [bmiModal, emergencyModal].forEach(modal => {
+        [$('#bmiModal'), $('#emergencyModal')].forEach(modal => {
             modal.addEventListener('click', (e) => {
                 if (e.target === modal) closeModal(modal);
             });
@@ -111,36 +208,67 @@ const App = (() => {
 
         // Close sidebar on outside click (mobile)
         document.addEventListener('click', (e) => {
+            const sidebar = $('#sidebar');
             if (window.innerWidth <= 768 && sidebar.classList.contains('show') &&
-                !sidebar.contains(e.target) && e.target !== menuToggle) {
+                !sidebar.contains(e.target) && e.target !== $('#menuToggle')) {
                 sidebar.classList.remove('show');
             }
         });
     }
 
-    // Input handling
-    function handleInputChange() {
-        const len = messageInput.value.length;
-        charCount.textContent = `${len}/4000`;
-        sendBtn.disabled = len === 0 && !isGenerating;
-
-        // Auto-resize
-        messageInput.style.height = 'auto';
-        messageInput.style.height = Math.min(messageInput.scrollHeight, 150) + 'px';
+    // ===== MODEL SELECTION =====
+    function selectModel(modelKey) {
+        currentModel = modelKey;
+        localStorage.setItem('momay_model', modelKey);
+        updateModelUI();
+        showToast('🤖 เปลี่ยนเป็น ' + getModelName(modelKey));
     }
 
-    // Conversations
+    function updateModelUI() {
+        // Sidebar buttons
+        $$('.model-option').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.model === currentModel);
+        });
+
+        // Header
+        const names = { 'mo-may-1': 'หมอเมย์ 1.0', 'mo-may-plus': 'หมอเมย์ Plus' };
+        const badges = { 'mo-may-1': 'Standard', 'mo-may-plus': 'Plus' };
+        
+        $('#headerModelName').textContent = names[currentModel] || 'หมอเมย์ 1.0';
+        const badgeEl = $('#headerModelBadge');
+        badgeEl.textContent = badges[currentModel] || 'Standard';
+        badgeEl.className = 'model-badge' + (currentModel === 'mo-may-plus' ? ' badge-plus' : '');
+    }
+
+    function getModelName(key) {
+        const names = { 'mo-may-1': 'หมอเมย์ 1.0', 'mo-may-plus': 'หมอเมย์ Plus' };
+        return names[key] || 'หมอเมย์ 1.0';
+    }
+
+    // ===== INPUT HANDLING =====
+    function handleInputChange() {
+        const input = $('#messageInput');
+        const len = input.value.length;
+        $('#charCount').textContent = `${len}/4000`;
+        $('#sendBtn').disabled = len === 0 && !isGenerating;
+
+        // Auto-resize
+        input.style.height = 'auto';
+        input.style.height = Math.min(input.scrollHeight, 150) + 'px';
+    }
+
+    // ===== CONVERSATIONS =====
     function loadConversations() {
         try {
-            const data = localStorage.getItem('medchat_conversations');
+            const data = localStorage.getItem('momay_conversations');
             if (data) conversations = JSON.parse(data);
-            currentConvId = localStorage.getItem('medchat_currentConv');
+            currentConvId = localStorage.getItem('momay_currentConv');
         } catch { conversations = {}; }
     }
 
     function saveConversations() {
-        localStorage.setItem('medchat_conversations', JSON.stringify(conversations));
-        localStorage.setItem('medchat_currentConv', currentConvId || '');
+        localStorage.setItem('momay_conversations', JSON.stringify(conversations));
+        localStorage.setItem('momay_currentConv', currentConvId || '');
     }
 
     function generateId() {
@@ -149,13 +277,13 @@ const App = (() => {
 
     function startNewChat() {
         currentConvId = null;
-        welcomeScreen.style.display = '';
-        messagesArea.innerHTML = '';
-        messagesArea.classList.add('hidden');
-        messageInput.value = '';
+        $('#welcomeScreen').style.display = '';
+        $('#messagesArea').innerHTML = '';
+        $('#messagesArea').classList.add('hidden');
+        $('#messageInput').value = '';
         handleInputChange();
         renderChatHistory();
-        sidebar.classList.remove('show');
+        $('#sidebar').classList.remove('show');
         saveConversations();
     }
 
@@ -173,9 +301,9 @@ const App = (() => {
         const conv = conversations[convId];
         if (!conv) return;
 
-        welcomeScreen.style.display = 'none';
-        messagesArea.classList.remove('hidden');
-        messagesArea.innerHTML = '';
+        $('#welcomeScreen').style.display = 'none';
+        $('#messagesArea').classList.remove('hidden');
+        $('#messagesArea').innerHTML = '';
 
         conv.messages.forEach(msg => {
             appendMessage(msg.role, msg.content, false);
@@ -195,12 +323,13 @@ const App = (() => {
     }
 
     function renderChatHistory() {
-        chatHistoryList.innerHTML = '';
+        const list = $('#chatHistoryList');
+        list.innerHTML = '';
         const sorted = Object.entries(conversations)
             .sort((a, b) => b[1].updatedAt - a[1].updatedAt);
 
         if (sorted.length === 0) {
-            chatHistoryList.innerHTML = '<div style="padding:16px;text-align:center;color:var(--text-muted);font-size:12px;">ยังไม่มีประวัติแชท</div>';
+            list.innerHTML = '<div style="padding:16px;text-align:center;color:var(--text-muted);font-size:12px;">ยังไม่มีประวัติแชท</div>';
             return;
         }
 
@@ -219,11 +348,11 @@ const App = (() => {
                 </button>`;
             item.addEventListener('click', () => loadConversation(id));
             item.querySelector('.delete-btn').addEventListener('click', (e) => deleteConversation(id, e));
-            chatHistoryList.appendChild(item);
+            list.appendChild(item);
         });
     }
 
-    // Messages
+    // ===== MESSAGES =====
     function appendMessage(role, content, animate = true) {
         const div = document.createElement('div');
         div.className = `message ${role}`;
@@ -231,7 +360,7 @@ const App = (() => {
 
         const avatarContent = role === 'user' ? 'คุณ' :
             `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>`;
-        const senderName = role === 'user' ? 'คุณ' : 'MedChat AI';
+        const senderName = role === 'user' ? 'คุณ' : 'หมอเมย์ AI';
 
         let renderedContent = content;
         if (role === 'assistant' && typeof marked !== 'undefined') {
@@ -260,7 +389,7 @@ const App = (() => {
             navigator.clipboard.writeText(content).then(() => showToast('คัดลอกข้อความแล้ว'));
         });
 
-        messagesArea.appendChild(div);
+        $('#messagesArea').appendChild(div);
         return div;
     }
 
@@ -273,10 +402,10 @@ const App = (() => {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
             </div>
             <div class="message-content">
-                <div class="sender-name">MedChat AI</div>
+                <div class="sender-name">หมอเมย์ AI</div>
                 <div class="typing-indicator"><span></span><span></span><span></span></div>
             </div>`;
-        messagesArea.appendChild(div);
+        $('#messagesArea').appendChild(div);
         scrollToBottom();
         return div;
     }
@@ -286,9 +415,10 @@ const App = (() => {
         if (el) el.remove();
     }
 
-    // Send Message
+    // ===== SEND MESSAGE =====
     async function sendMessage() {
-        const text = messageInput.value.trim();
+        const input = $('#messageInput');
+        const text = input.value.trim();
         if (!text || isGenerating) return;
 
         // Create conversation if new
@@ -300,8 +430,8 @@ const App = (() => {
                 createdAt: Date.now(),
                 updatedAt: Date.now()
             };
-            welcomeScreen.style.display = 'none';
-            messagesArea.classList.remove('hidden');
+            $('#welcomeScreen').style.display = 'none';
+            $('#messagesArea').classList.remove('hidden');
         }
 
         // Add user message
@@ -312,12 +442,13 @@ const App = (() => {
         renderChatHistory();
 
         // Clear input
-        messageInput.value = '';
+        input.value = '';
         handleInputChange();
         scrollToBottom();
 
         // Start generation
         isGenerating = true;
+        const sendBtn = $('#sendBtn');
         sendBtn.disabled = false;
         sendBtn.classList.add('stop-btn-style');
         sendBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>`;
@@ -333,7 +464,7 @@ const App = (() => {
             const response = await fetch('api/chat.php', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ messages: apiMessages })
+                body: JSON.stringify({ messages: apiMessages, model: currentModel })
             });
 
             const data = await response.json();
@@ -359,7 +490,7 @@ const App = (() => {
         isGenerating = false;
         sendBtn.classList.remove('stop-btn-style');
         sendBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`;
-        sendBtn.disabled = messageInput.value.trim().length === 0;
+        sendBtn.disabled = input.value.trim().length === 0;
         saveConversations();
         scrollToBottom();
     }
@@ -382,7 +513,7 @@ const App = (() => {
         isGenerating = false;
     }
 
-    // BMI
+    // ===== BMI =====
     async function handleBmiSubmit(e) {
         e.preventDefault();
         const weight = parseFloat($('#bmiWeight').value);
@@ -401,7 +532,7 @@ const App = (() => {
             if (data.success) {
                 displayBmiResult(data);
                 // Store for chat
-                bmiResult.dataset.bmiData = JSON.stringify({ weight, height, age, gender, ...data });
+                $('#bmiResult').dataset.bmiData = JSON.stringify({ weight, height, age, gender, ...data });
             } else {
                 showToast('❌ ' + data.error);
             }
@@ -411,7 +542,8 @@ const App = (() => {
     }
 
     function displayBmiResult(data) {
-        bmiResult.classList.remove('hidden');
+        const result = $('#bmiResult');
+        result.classList.remove('hidden');
 
         // Animate BMI value
         const bmiValueEl = $('#bmiValue');
@@ -455,7 +587,7 @@ const App = (() => {
     }
 
     function sendBmiToChat() {
-        const raw = bmiResult.dataset.bmiData;
+        const raw = $('#bmiResult').dataset.bmiData;
         if (!raw) return;
         const data = JSON.parse(raw);
 
@@ -468,19 +600,20 @@ const App = (() => {
         msg += `- ระดับ: ${data.category}\n\n`;
         msg += `ช่วยวิเคราะห์ผล BMI ของฉันอย่างละเอียด พร้อมแนะนำอาหารและการออกกำลังกายที่เหมาะสมให้หน่อย`;
 
-        closeModal(bmiModal);
-        messageInput.value = msg;
+        closeModal($('#bmiModal'));
+        $('#messageInput').value = msg;
         sendMessage();
     }
 
-    // Modals
+    // ===== MODALS =====
     function openModal(modal) { modal.classList.add('active'); }
     function closeModal(modal) { modal.classList.remove('active'); }
 
-    // Utilities
+    // ===== UTILITIES =====
     function scrollToBottom() {
+        const container = $('#chatContainer');
         requestAnimationFrame(() => {
-            chatContainer.scrollTop = chatContainer.scrollHeight;
+            container.scrollTop = container.scrollHeight;
         });
     }
 
