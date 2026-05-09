@@ -1,0 +1,13 @@
+# MedChat AI - Dependencies & Config
+config.php
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+Thumbs.db
+.DS_Store
+
+# Logs
+*.log
